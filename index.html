@@ -546,8 +546,8 @@ dialog{overscroll-behavior:none}
 #wr .xbk{top:calc(8px + env(safe-area-inset-top,0px));right:40px}#wrb .xbk{padding:0;font-size:0;line-height:0}
 #wred{align-self:start}
 /* 捲軸：一律用自製捲軸（Mac OS 8 風），原生捲軸隱藏 */
-html.jsb :is(dialog,#dts,.hs,#qdc,#hmc,.wcs,.arl,#edb,#dmvl,#dmml,textarea)::-webkit-scrollbar{display:none;width:0;height:0}
-html.jsb :is(dialog,#dts,.hs,#qdc,#hmc,.wcs,.arl,#edb,#dmvl,#dmml,textarea){scrollbar-width:none}
+html.jsb :is(dialog,#dts,.hs,#qdc,#hmc,.wcs,.arl,#edb,#dmvl,#dmml,#ogl,textarea)::-webkit-scrollbar{display:none;width:0;height:0}
+html.jsb :is(dialog,#dts,.hs,#qdc,#hmc,.wcs,.arl,#edb,#dmvl,#dmml,#ogl,textarea){scrollbar-width:none}
 .sbw{position:sticky;height:0;margin:0;padding:0;border:0;z-index:6;pointer-events:none}.sbw>.jsb-bar{pointer-events:auto}
 .jsb-bar{position:absolute;z-index:6;display:none;background:var(--btnf);touch-action:none;-webkit-user-select:none;user-select:none;box-shadow:inset 0 0 0 1px var(--mute)}
 .jsb-bar.on{display:flex}
@@ -562,8 +562,8 @@ html.jsb .arl{padding-top:10px;padding-bottom:0;background:var(--bg)!important;b
 html.jsb :is(#hmc,.arl).sbon{padding-right:max(0px,calc(35px - var(--nsb,0px)))}
 html.jsb #dts.sbon #dtc{padding-right:35px}
 html.jsb .wcs.sbon{padding-right:35px!important}
-html.jsb :is(#edb,#qdc,#dmml).sbon{padding-right:21px}
-html.jsb :is(#edb,#qdc,#dmml){padding-left:6px;padding-right:6px}
+html.jsb :is(#edb,#qdc,#dmml,#ogl).sbon{padding-right:21px}
+html.jsb :is(#edb,#qdc,#dmml,#ogl){padding-left:6px;padding-right:6px}
 .jsb-bar.h{height:14px;flex-direction:row}
 /* 一天中的左右捲軸：放在方塊列正下方（跟著頁面一起捲動，不蓋到方塊） */
 .jsb-bar.h.inl{position:relative;z-index:auto;margin:0 0 8px;width:100%}
@@ -703,8 +703,8 @@ input.tmx:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink)
 /* 時間那排（三個選項＋時間欄）放不下較大的字，用小一級 */
 #tmwrap .acts label.r{font-size:var(--f12)}
 /* ===== 週dump dump 編輯器 ===== */
-#dmml:focus{outline:none}
-#dmml{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;margin-bottom:8px}
+#dmml:focus,#ogl:focus{outline:none}
+#dmml,#ogl{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;margin-bottom:8px}
 #dmbg .mb{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}#dmbg .mb .edit{min-width:200px;justify-content:center}#dmbgcw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:var(--f13);letter-spacing:1.56px;color:var(--ink)}#dmbg .mb .edit.on,#dmbgcw.on{outline:2px solid var(--ink);outline-offset:2px}
 #dmvn{margin:-6px -12px 0;padding:8px 12px;text-align:center;font:400 var(--f17)/1.4 "Cubic 11",serif;letter-spacing:.08em;border-bottom:1px solid var(--sep);box-shadow:0 1px 0 var(--bhi);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dmvp{display:flex;align-items:center;gap:16px;padding:12px 4px;margin:0 0 10px;border-bottom:1px solid var(--sep);box-shadow:0 1px 0 var(--bhi)}
@@ -1225,6 +1225,7 @@ html #boot,html #boot *{font-family:"Cubic 11",monospace!important;letter-spacin
 <dialog id="dmh"><h2>週dump</h2><p class="sub" style="text-align:center;margin:-6px 0 12px">選擇要製作或瀏覽</p><div class="mb"><button class="edit" id="dmhm" onclick="$('#dmh').close();openDump()">製作</button><button class="edit" onclick="$('#dmh').close();openDumpBrowse()">瀏覽</button></div><div class="acts end"><button onclick="$('#dmh').close();openMenu('rev')" class="xbk" aria-label="返回"></button><button onclick="$('#dmh').close()" class="xcl" aria-label="關閉"></button></div></dialog>
 <dialog id="dmv"><h2>週dump・瀏覽</h2><div id="dmvn"></div><div id="dmvp"><div id="dmva"></div><div id="dmvs"><b id="dmvc">0</b><span>篇 dump</span></div></div><div id="dmvf"><div id="dmvl"></div></div><div class="acts end"><button onclick="$('#dmv').close();openDumpHome()" class="xbk" aria-label="返回"></button><button onclick="$('#dmv').close()" class="xcl" aria-label="關閉"></button></div></dialog>
 <dialog id="dmvw"><h2 id="dmvwt">dump</h2><div id="dmvwc"></div><p class="sub" id="dmvws"></p><div class="acts dmvwb"><button class="pri" id="dmvi" onclick="dmvImg()">匯出圖片</button><button class="pri" id="dmvv" onclick="dmvVid()">匯出影片</button></div><div class="acts dmvwb"><button onclick="dmvEdit()">編輯</button><button onclick="dmvDel()">刪除</button></div><div class="acts end"><button onclick="$('#dmvw').close();openDumpBrowse()" class="xbk" aria-label="返回"></button><button onclick="$('#dmvw').close()" class="xcl" aria-label="關閉"></button></div></dialog>
+<dialog id="og"><h2>整理</h2><p class="sub" id="ogs" style="text-align:center">選擇年月</p><div id="ogl"></div><div class="acts end"><button onclick="ogBack()" class="xbk" aria-label="返回"></button><button onclick="$('#og').close()" class="xcl" aria-label="關閉"></button></div></dialog>
 <dialog id="dmm"><h2>週dump</h2><p class="sub" id="dmms" style="text-align:center">選擇年月</p><div id="dmml"></div><div class="acts end"><button onclick="dmmBack()" class="xbk" aria-label="返回"></button><button onclick="$('#dmm').close()" class="xcl" aria-label="關閉"></button></div></dialog>
 <dialog id="dmp"><h2 id="dmph">週dump</h2><nav id="dmmb" aria-label="編輯選單"><button class="mi" data-m="file" onclick="dmMenu('file')">檔案</button><button class="mi" data-m="add" onclick="dmMenu('add')">新增</button><button class="mi" data-m="box" onclick="dmMenu('box')">方塊</button><button class="mi" data-m="ord" onclick="dmMenu('ord')">排列</button><button class="mi" data-m="look" onclick="dmMenu('look')">版面</button><span id="dmpt"></span></nav><div id="dmbk" hidden></div><div id="dmdd" role="menu" hidden></div><div id="dmw"><canvas id="dmcv"></canvas></div><div id="dmsb"></div><input type="file" id="dmf" accept="image/*" hidden><input type="file" id="dmf2" accept="image/*" hidden><div class="acts"><button onclick="$('#dmp').close();openDump()" class="xbk" aria-label="返回"></button><button onclick="$('#dmp').close()" class="xcl" aria-label="關閉"></button></div></dialog>
 <dialog id="dmr"><p id="dmot">匯出中…</p><div class="acts" style="justify-content:center"><button id="dmos" onclick="dmStop=true">停止</button></div></dialog>
@@ -1479,7 +1480,7 @@ function menuGroups(k){
  if(k==='rev')return [[
   act('合併對象回顧',toggleMulti,{off:!people.length}),
   act('週dump',openDumpHome,{off:!cur}),act('熱力圖',openHp,{off:!people.length})]];
- if(k==='org')return [[act('快速整理',openWr,{off:![...QX.values()].some(e=>!e.reviewed&&!e.archived&&(e.date===NODATE)===other)}),act('封存',openAr)]];
+ if(k==='org')return [[act('快速整理',()=>openWr(),{off:![...QX.values()].some(e=>!e.reviewed&&!e.archived&&(e.date===NODATE)===other)}),act('整理',openOg,{off:![...QX.values()].some(e=>(e.date===NODATE)===other)}),act('封存',openAr)]];
  if(k==='bak')return [[act('備份',openBk)],[info(lbMap().all?'上次備份：'+new Date(lbMap().all).toLocaleDateString('zh-TW'):'尚未備份過')]];
  if(k==='ppl'){
   const g1=people.length?people.map(p=>keep(p.name,()=>{if(multi)tog(p.id);else{closeMenu();sel(p.id)}},multi?{mark:msel.has(p.id),cb:1}:{mark:p.id===cur})):[info('（目前沒有對象）')],g2=[];
@@ -1882,7 +1883,7 @@ document.querySelectorAll('dialog').forEach(d=>{decoDlg(d);new MutationObserver(
 /* 手機自製捲軸：Mac OS 8 風（箭頭鈕＋滑塊，可拖曳／點軌道／長按箭頭） */
 document.documentElement.classList.add('jsb');
 /* 自製捲軸：長在視窗外框「裡面」，位置只由版面尺寸（offset*）算出，不讀螢幕座標，所以鍵盤、動畫、拖曳時不會漂移 */
-const SBSEL='#dts,#hmc,.arl,#qdc,.gb,.wcs,.hs,#edb,#dmvl,#dmml';
+const SBSEL='#dts,#hmc,.arl,#qdc,.gb,.wcs,.hs,#edb,#dmvl,#dmml,#ogl';
 const sbMap=new Map();let sbRaf=0;
 function sbMake(el,ax){
  const v=ax==='v',bar=document.createElement('div');bar.className='jsb-bar '+ax;
@@ -1903,7 +1904,7 @@ function sbMake(el,ax){
 /* 相對於 host 的版面位置（只加總 offsetLeft/Top，不受捲動、transform 影響） */
 function sbOff(el,host){let x=0,y=0,n=el;while(n&&n!==host){x+=n.offsetLeft;y+=n.offsetTop;n=n.offsetParent}return n===host?{x,y}:null}
 const SBW=14;
-const sbInner=d=>[...d.querySelectorAll('#hmc,.arl,#qdc,.gb,#edb,#dmvl,#dmml')].some(e=>e.offsetParent&&e.scrollHeight>e.clientHeight+1);
+const sbInner=d=>[...d.querySelectorAll('#hmc,.arl,#qdc,.gb,#edb,#dmvl,#dmml,#ogl')].some(e=>e.offsetParent&&e.scrollHeight>e.clientHeight+1);
 /* 各瀏覽器對「有 padding 的捲動容器裡 sticky top」的算法不同（從內容邊或從邊框內緣量起）：先實測一次 */
 let sbSem=null;
 function sbProbe(){if(sbSem)return sbSem;const c=document.createElement('div');c.style.cssText='position:fixed;left:-999px;top:0;width:50px;height:50px;overflow:auto;padding:20px;box-sizing:border-box';
@@ -2019,12 +2020,13 @@ function hlScroll(){document.querySelectorAll('.card:not(.open) .txt.hlc').forEa
 const ARD=7*864e5;
 async function purgeArchive(){try{const lim=Date.now()-ARD;for(const e of await dbAll('entries'))if(e.archived&&e.archived<lim)await dbDel('entries',e.k)}catch(_){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)purgeArchive()});
-let wrQ=[],wrI=0,wrN=0,wrDirty=false,wrUrls=[],wrMoved=false,wrBusy=false,wrChain=Promise.resolve(),wrHist=[],wrSkip=0,wrEd=false;
+let wrWk=null,wrQ=[],wrI=0,wrN=0,wrDirty=false,wrUrls=[],wrMoved=false,wrBusy=false,wrChain=Promise.resolve(),wrHist=[],wrSkip=0,wrEd=false;
 const wrSave=en=>{wrChain=wrChain.then(()=>dbPut('entries',en)).catch(()=>toast('儲存失敗'));return wrChain};
 /* 快速整理：時間軸與隨手記分開整理——在時間軸頁只整理時間軸的紀錄，在隨手記頁只整理隨手記 */
-async function openWr(){await purgeArchive();
- const all=(await dbAll('entries')).filter(e=>!e.reviewed&&!e.archived&&(e.date===NODATE)===other);
- if(!all.length)return;
+/* wk：從「整理」點某一週進來——那一週的紀錄全部重新整理一次（不管之前整理過沒），關掉後回到週清單 */
+async function openWr(wk){await purgeArchive();wrWk=wk||null;
+ const all=(await dbAll('entries')).filter(e=>!e.archived&&(e.date===NODATE)===other&&(wk?ogWk(e)===wk:!e.reviewed));
+ if(!all.length){if(wk)toast('這週沒有紀錄');return}
  wrQ=other?all.sort((a,b)=>tsOf(b)-tsOf(a)):all.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:((a.time||'')<(b.time||'')?1:(a.time||'')>(b.time||'')?-1:tsOf(b)-tsOf(a)));wrI=0;wrN=wrQ.length;wrDirty=false;wrChain=Promise.resolve();wrHist=[];wrSkip=0;wrEd=false;wrShow();$('#wr').showModal();wrLock(true)}
 function wrBtns(){const lock=!wrQ[wrI]||wrEd;
  ['#wrla','#wrup','#wrrk','#wred'].forEach(q=>$(q).disabled=lock);$('#wrun').disabled=wrEd||!wrHist.length}
@@ -2038,7 +2040,7 @@ function wrShow(){wrUrls.forEach(URL.revokeObjectURL);wrUrls=[];wrBusy=false;wrE
  const s=$('#wrs'),old=s.querySelector('.wc');if(old){old._ro&&old._ro.disconnect();old.remove()}
  ['#wrk','#wra','#wrp'].forEach(q=>$(q).style.opacity=0);
  const en=wrQ[wrI];
- if(!en){wrHead(h('div',{},`${wrN}/${wrN}`));s.append(h('div',{class:'wc wdone in'},'未整理的紀錄已全部整理完畢'+(wrSkip?`\n跳過的${wrSkip}則仍留在未整理`:'')));wrBtns();return}
+ if(!en){wrHead(h('div',{},`${wrN}/${wrN}`));s.append(h('div',{class:'wc wdone in'},(wrWk?`${dmWs(wrWk)}的紀錄已全部整理完畢`:'未整理的紀錄已全部整理完畢')+(wrSkip?`\n跳過的${wrSkip}則仍留在未整理`:'')));wrBtns();return}
  wrHead(h('div',{},`${wrI+1}/${wrN}`));
  const nd=dtNodes(en,wrUrls),sc=h('div',{class:'wcs'},...nd.slice(1)),c=h('div',{class:'wc in'},nd[0],sc);c._sc=sc;s.append(c);wrBind(c);wrBtns()}
 function wrBind(c){const kb=$('#wrk'),ab=$('#wra'),sb=$('#wrp');
@@ -2100,7 +2102,7 @@ $('#wr').addEventListener('keydown',e=>{if(wrEd||e.target.closest('input,textare
   const top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;
   if((top&&dy>0)||(bot&&dy<0))e.preventDefault()},{passive:false})}
 function closeWr(){$('#wr').close()}
-$('#wr').onclose=async()=>{if(!document.querySelector('dialog[open]'))wrLock(false);wrUrls.forEach(URL.revokeObjectURL);wrUrls=[];const o=$('#wrs .wc');if(o){o._ro&&o._ro.disconnect();o.remove()}await wrChain;wrChain=Promise.resolve();if(wrDirty){wrDirty=false;await loadView();render()}};
+$('#wr').onclose=async()=>{if(!document.querySelector('dialog[open]'))wrLock(false);wrUrls.forEach(URL.revokeObjectURL);wrUrls=[];const o=$('#wrs .wc');if(o){o._ro&&o._ro.disconnect();o.remove()}await wrChain;wrChain=Promise.resolve();if(wrDirty){wrDirty=false;await loadView();render()}if(wrWk){const w=wrWk;wrWk=null;openOg(w)}};
 async function openAr(){await purgeArchive();
  const d=$('#ar'),all=(await dbAll('entries')).filter(e=>e.archived).sort((a,b)=>b.archived-a.archived);
  const items=all.map(e=>{const left=Math.max(1,Math.ceil((e.archived+ARD-Date.now())/864e5));
@@ -2297,6 +2299,21 @@ function dmvEdit(){const d=dmvCur;if(!d)return;$('#dmvw').close();openDumpEd(d.y
 async function dmvDel(){const d=dmvCur;if(!d)return;$('#dmvw').close();if(!await ask('這週的 dump 與版面都會被刪除，無法復原')){dmvOpen(d);return}
  try{await dbDel('dumps',d.k);delete dmStore[d.k];toast('已刪除')}catch(_){toast('刪除失敗')}openDumpBrowse()}
 /* 選週：先選年月（依紀錄日期），再選該月有紀錄的週（跨月的週會出現在兩個月份裡） */
+/* ===== 整理：像週dump一樣依年月→週列出紀錄（時間軸頁列時間軸、隨手記頁列隨手記；隨手記用建立那天分週）
+   點某一週就用快速整理的畫面把那週全部重新整理一次（保留＝標記已整理，和快速整理共用） ===== */
+const ogWk=e=>dmWk(dOf(e));
+let ogD=null,ogMon=null;
+async function openOg(back){
+ const cnt={},un={},mon={};(await dbAll('entries')).filter(e=>!e.archived&&(e.date===NODATE)===other).forEach(e=>{const w=ogWk(e),y=w.slice(0,7);cnt[w]=(cnt[w]||0)+1;if(!e.reviewed)un[w]=(un[w]||0)+1;(mon[y]||(mon[y]=new Set())).add(w)});
+ if(!Object.keys(cnt).length){$('#og').close();toast(other?'目前沒有隨手記':'目前沒有紀錄');return}
+ ogD={cnt,un,mon};ogMon=back&&mon[back.slice(0,7)]?back.slice(0,7):null;ogDraw();$('#og h2').textContent=other?'整理・隨手記':'整理';if(!$('#og').open)$('#og').showModal()}
+function ogDraw(){const {cnt,un,mon}=ogD,l=$('#ogl');
+ if(!ogMon){$('#ogs').textContent='選擇年月';
+  rc(l,...Object.keys(mon).sort().reverse().map(y=>h('button',{class:'edit',onclick:()=>{ogMon=y;ogDraw()}},`${+y.slice(0,4)}年${+y.slice(5)}月`)))}
+ else{$('#ogs').textContent=`${+ogMon.slice(0,4)}年${+ogMon.slice(5)}月・選擇週`;
+  rc(l,...[...mon[ogMon]].sort().reverse().map(w=>h('button',{class:'edit',onclick:()=>{$('#og').close();openWr(w)}},`${dmWs(w)}（${cnt[w]}則`+(un[w]?`・未整理${un[w]}則`:'')+'）')))}
+ l.scrollTop=0;if(window.sbRefresh)sbRefresh()}
+function ogBack(){if(ogMon){ogMon=null;ogDraw()}else{$('#og').close();openMenu('org')}}
 let dmmD=null,dmmMon=null;
 async function openDump(){if(!dmPids().length)return;
  const cnt={},mon={};(await dmEntries()).forEach(e=>{const m=dmWk(e.date),y=e.date.slice(0,7);cnt[m]=(cnt[m]||0)+1;(mon[y]||(mon[y]=new Set())).add(m)});
