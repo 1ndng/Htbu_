@@ -1162,10 +1162,11 @@ html #boot,html #boot *{font-family:"Cubic 11",monospace!important;letter-spacin
 <label for="bsel">備份對象</label>
 <select id="bsel" style="margin:6px 0 12px"></select>
 <label for="bscope">備份範圍</label>
-<select id="bscope" style="margin:6px 0 8px"><option value="all">全部紀錄</option><option value="new">上次備份後新增／修改的紀錄</option><option value="range">指定日期區間</option></select>
-<div id="brange" class="qpd" style="display:flex;align-items:center;margin:0 0 12px" hidden><input type="date" id="bd1" aria-label="開始日期"><span>～</span><input type="date" id="bd2" aria-label="結束日期"></div>
+<select id="bscope" style="margin:6px 0 12px"><option value="all">全部紀錄</option><option value="new">還沒匯出過的紀錄</option><option value="range">指定日期區間</option></select>
+<div id="brange" class="qpd" style="align-items:center;margin:-4px 0 12px"><input type="date" id="bd1" aria-label="開始日期"><span>～</span><input type="date" id="bd2" aria-label="結束日期"></div>
 <label>匯出</label>
-<div class="acts"><button onclick="prepBackup()">準備備份檔</button><button id="bsave" class="pri" style="display:none" onclick="saveBackup()">儲存備份檔</button></div>
+<div class="acts"><button onclick="prepBackup()">準備備份檔</button></div>
+<div class="acts" id="bfl" style="flex-wrap:wrap"></div>
 <p class="sub" id="bst" style="margin:0 0 16px"></p>
 <label>匯出成文字（Markdown，可用任何文字或筆記 App 閱讀，無法匯入回來）</label>
 <div class="acts"><button onclick="exportMd()">匯出文字檔</button></div>
@@ -1250,7 +1251,7 @@ const pById=id=>people.find(p=>p.id===id),ymd=d=>`${d.getFullYear()}-${pad(d.get
  if(window.sbRefresh)sbRefresh();a=document.activeElement;if(a&&this.contains(a)&&(a.tagName==='BUTTON'||(a.tagName==='INPUT'&&a.type==='radio'))){a.blur();this.tabIndex=-1;this.focus({preventScroll:true})}}}
 const h=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a)k.startsWith('on')?e[k]=a[k]:e.setAttribute(k,a[k]);e.append(...c.flat().filter(x=>x!=null&&x!==false));return e};
 let hmY=null,hmData=[],hmPid=null;
-let MINY=+localStorage.getItem('nyear-miny')||null;
+let MINY=null;try{MINY=+localStorage.getItem('nyear-miny')||null}catch(_){}
 const FK='nyear-feat',FEAT={people:true,tags:true,time:true,quote:true,md:true,sound:true};
 try{Object.assign(FEAT,JSON.parse(localStorage.getItem(FK)||'{}'))}catch(e){}
 /* 對象、標籤、時間、引用一律開啟（不再提供開關） */
@@ -1258,7 +1259,10 @@ Object.assign(FEAT,{people:true,tags:true,time:true,quote:true});
 const saveFeat=()=>{try{localStorage.setItem(FK,JSON.stringify(FEAT))}catch(e){}};
 let db,useMem=false,M={people:{},entries:{},dumps:{},drafts:{}},people=[],cur=null,E={},urls=[],extra=0,hy=null,multi=false,msel=new Set(),edDate=null,edK=null,draft=[],durls=[],dturls=[],dtags=[],dquote=[],qs='',ftags=[],rlim=50,qt,other=false,srch=false,sf={types:new Set(),pids:new Set(),tags:new Set(),d1:'',d2:''};
 const NODATE='0000-00-00',tsOf=e=>+String(e.k).split('|').pop()||0;
-const now=new Date();let mo=now.getMonth()+1,dy=now.getDate();
+let now=new Date();let mo=now.getMonth()+1,dy=now.getDate();
+/* App 開著跨過午夜：切回 App、按新增或每分鐘檢查一次，換成新的「今天」；原本停在今天的畫面跟著換到新的今天 */
+function chkToday(){const d=new Date();if(d.toDateString()===now.toDateString())return false;const onToday=mo===now.getMonth()+1&&dy===now.getDate();now=d;if(onToday){mo=d.getMonth()+1;dy=d.getDate();hy=null}if(typeof render==='function'&&!document.querySelector('dialog[open]'))render();return true}
+setInterval(chkToday,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chkToday()});
 
 /* win＝有標題列（瀏海）的視窗外框：沒有標題文字與 −；右上 × 回傳 null（關掉、不選是或否） */
 function ask(sub,title,yes,no,win){return new Promise(res=>{const d=$('#cf'),s=$('#cfs');d.classList.toggle('tbd',!!win);let x=d.querySelector('.xcl');if(x)x.remove();if(win){x=h('button',{class:'xcl','aria-label':'關閉',onclick:()=>fin(null)});d.prepend(x)}$('#cft').textContent=title||'是否刪除？';$('#cfy').textContent=yes||'確定';$('#cfn').textContent=no||'取消';s.textContent=sub||'';s.hidden=!sub;let done=false;
@@ -1272,7 +1276,7 @@ q.onsuccess=()=>{db=q.result;r()};q.onerror=()=>{useMem=true;r()}}catch(e){useMe
 const req=(st,mode,f)=>new Promise((res,rej)=>{const t=db.transaction(st,mode);const r=f(t.objectStore(st));t.oncomplete=()=>res(r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)});
 const dbAll=st=>useMem?Promise.resolve(Object.values(M[st])):req(st,'readonly',s=>s.getAll());
 /* 紀錄每次寫入都記下修改時間 mt（「上次備份後新增／修改的」備份用）；匯入時沿用備份檔裡的 mt */
-const dbPut=(st,v)=>{if(st==='entries'){if(v.__imp)delete v.__imp;else v.mt=Date.now()}return useMem?(M[st][v.id||v.k]=v,Promise.resolve()):req(st,'readwrite',s=>s.put(v))};
+const dbPut=(st,v)=>{if(st==='entries'||st==='dumps'){if(v.__imp)delete v.__imp;else v.mt=Date.now()}return useMem?(M[st][v.id||v.k]=v,Promise.resolve()):req(st,'readwrite',s=>s.put(v))};
 const dbGet=(st,k)=>useMem?Promise.resolve(M[st][k]):req(st,'readonly',s=>s.get(k));
 const dbDel=(st,k)=>useMem?(delete M[st][k],Promise.resolve()):req(st,'readwrite',s=>s.delete(k));
 const dbByPAll=id=>useMem?Promise.resolve(Object.values(M.entries).filter(e=>e.pid===id)):req('entries','readonly',s=>s.index('pid').getAll(id));
@@ -1335,7 +1339,7 @@ async function renameP(id){const P=pById(id),n=$('#pen').value.trim();if(!P)retu
  if(ch){try{await dbPut('people',P)}catch(e){toast('儲存失敗');return}}pe.close();render()}
 $('#pen').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();peOk()}};
 async function delP(id){const P=pById(id);if(!P)return;pe.close();if(!await ask(`「${P.name}」與全部紀錄都會被刪除`))return;
- try{for(const e of await dbByPAll(id))await dbDel('entries',e.k);for(const d of await dbAll('dumps'))if(d.pk.split(',').includes(id))await dbDel('dumps',d.k);await dbDel('people',id)}catch(e){toast('刪除失敗');return}
+ try{for(const e of await dbByPAll(id))await dbDel('entries',e.k);/* 週dump：只有這個對象的刪掉；多人的保留，只把他從名單移除 */const ds=await dbAll('dumps');for(const d of ds){const ids=d.pk.split(',');if(!ids.includes(id))continue;await dbDel('dumps',d.k);const rest=ids.filter(x=>x!==id);if(rest.length){const pk=rest.join(','),k=pk+'|'+d.ym;if(!ds.some(x=>x.k===k))await dbPut('dumps',{...d,k,pk})}}await dbDel('people',id)}catch(e){toast('刪除失敗');return}
  people=people.filter(p=>p.id!==id);msel.delete(id);
  if(id===cur)await sel(people[0]?.id||null);else render()}
 
@@ -1469,7 +1473,7 @@ function wrap(m){const t=$('#tx'),a=t.selectionStart,b=t.selectionEnd,v=t.value;
 function lineP(p){const t=$('#tx'),v=t.value,a=t.selectionStart,b=t.selectionEnd,s0=v.lastIndexOf('\n',a-1)+1;let e0=v.indexOf('\n',b);if(e0<0)e0=v.length;
  const seg=v.slice(s0,e0).split('\n').map(l=>p+l).join('\n');t.value=v.slice(0,s0)+seg+v.slice(e0);t.focus();t.setSelectionRange(s0,s0+seg.length)}
 function updFab(){const b=$('#fab'),ok=other?!!cur:(!multi&&!!cur);b.hidden=!ok;b.textContent='+ 新增'}
-function fabAdd(){openEd(other?NODATE:ymd(now))}
+function fabAdd(){chkToday();openEd(other?NODATE:ymd(now))}
 /* ===== 頂列選單：設定／對象／標籤／回顧／管理／備份，點擊後向下彈出功能條 ===== */
 let mOpen=null;
 const mBtn=k=>document.querySelector(`#mbar [data-m="${k}"]`);
@@ -1536,7 +1540,7 @@ const THEMES={/* 顯示順序＝這裡的順序（代號 t2～t6 是存檔用的
  t2:{n:'主題6',bg:'#F0EEF3',btnf:'#F0EEF3',card:'#DDEAE8',ink:'#2A2A2A',mute:'#5C5B5C',line:'#F8F6F9',sep:'#AFADB1',bhi:'#FCFCFD',blo:'#B2B0B4',acc:'#CD5782',acx:'#BE3869',press:'#81BFB7',del:'#397069',hotx:'#397069',hotbg:'rgba(57,112,105,.16)',soft:'rgba(205,87,130,.16)',mark:'rgba(57,112,105,.28)',on:'#FFFFFF'}};
 /* Win7 風格下的主題色②另有設定時（a7）改用它 */
 const thC=(k,w7=document.documentElement.classList.contains('w7'))=>{const t=THEMES[k];return t&&w7&&t.a7?{...t,acc:t.a7}:t};
-const isTh=x=>typeof x==='string'&&x.startsWith('T:')&&!!THEMES[x.slice(2)];
+const isTh=x=>typeof x==='string'&&x.startsWith('T:')&&Object.prototype.hasOwnProperty.call(THEMES,x.slice(2));
 const tcVal=x=>isTh(x)?thC(x.slice(2)).acc:(x||defAcc());
 const THV=['--card','--ink','--mute','--line','--sep','--del','--btnf','--hotx','--hotbg','--bhi','--blo','--press'];
 /* 日回顧的主題色固定（不能改）：參考線框稿的黑白灰淡色配色 */
@@ -1759,7 +1763,7 @@ function renderView(){
    hits.length>rlim&&h('div',{class:'moreS moreH','aria-hidden':'true'}));
   fitX();obsH(A);return}
  const cy=now.getFullYear(),ys=Object.keys(E).map(k=>+k.slice(0,4)),
-  oldY=Math.min(cy,...ys),minY=Math.max(MINY||-Infinity,Math.min(cy-2-extra*3,hy||cy)),atFloor=(MINY&&(cy-2-extra*3)<=MINY)||minY<=oldY,rows=[];let filled=0;
+  oldY=Math.min(cy,...ys),minY=Math.min(Math.max(MINY||-Infinity,Math.min(cy-2-extra*3,hy||cy)),hy||Infinity),atFloor=(MINY&&(cy-2-extra*3)<=MINY&&!(hy&&hy<MINY))||minY<=oldY,/* 跳到這天：那一年在回顧範圍之前也要顯示 */rows=[];let filled=0;
  for(let y=cy;y>=minY;y--){
   if(new Date(y,mo-1,dy).getDate()!==dy)continue;
   const date=`${y}-${pad(mo)}-${pad(dy)}`,list=E[date]||[];if(list.length)filled++;
@@ -2159,7 +2163,7 @@ $('#qs2').addEventListener('focus',()=>{qdWait();$('#qd').classList.add('kb')});
 $('#qs2').addEventListener('blur',()=>{qdWait();$('#qd').classList.remove('kb')});
 $('#qs2').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();qdGo(true)}});
 function qdOk(){dquote=[...qsel.values()];drawQuote();$('#qd').close()}
-function quoteFrom(en){const snap=mkQuoteSnap(en);
+function quoteFrom(en){chkToday();const snap=mkQuoteSnap(en);
  openEd(ymd(now));
  dquote=[snap];drawQuote()}
 async function archiveEntry(){if(!edK)return;const old=(E[edDate]||[]).find(x=>x.k===edK)||QX.get(edK);if(!old)return;
@@ -2723,79 +2727,111 @@ const LBK='nyear-lb2';
 function lbMap(){try{const m=JSON.parse(localStorage.getItem(LBK)||'null');if(m)return m;const o=+localStorage.getItem('nyear-lastbackup')||0;return o?{all:o}:{}}catch(e){return{}}}
 const lastB=id=>{const m=lbMap();return Math.max(m.all||0,id?m[id]||0:0)};
 const markB=(v,t)=>{try{const m=lbMap();m[v]=t||Date.now();localStorage.setItem(LBK,JSON.stringify(m))}catch(e){}};
-/* 自上次備份後新增滿 50 則就提醒一次（以紀錄建立時間對照各對象的上次備份時間） */
+/* 還沒匯出過（或匯出後又修改）的紀錄滿 50 則就提醒一次 */
 const BKA='nyear-bkask',BKN=50;
 async function bkNudge(){try{
- const n=(await dbAll('entries')).filter(e=>!e.archived&&tsOf(e)>lastB(e.pid)).length;
+ const m=bkedMap(),n=(await dbAll('entries')).filter(e=>!e.archived&&unexp(e,m)).length;
  let a=+localStorage.getItem(BKA)||0;if(n<a)a=0;
  if(n<BKN||Math.floor(n/BKN)<=Math.floor(a/BKN)){if(a!==(+localStorage.getItem(BKA)||0))localStorage.setItem(BKA,a);return}
  localStorage.setItem(BKA,n);
- if(await ask(Object.keys(lbMap()).length?`自上次備份又多記錄了${n}則`:`還沒備份過，目前已記錄了${n}則`,'是否要備份？'))openBk({scope:'new'})}catch(_){}}
+ if(await ask(Object.keys(lbMap()).length?`有${n}則新增或修改的紀錄還沒備份`:`還沒備份過，目前已記錄了${n}則`,'是否要備份？'))openBk({scope:'new'})}catch(_){}}
 const b64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
-let bkFile=null,bkFiles=[],bkSel='all',bkAt=0;
-function updBlast(){const v=$('#bsel').value,t=v==='all'?(lbMap().all||0):lastB(v);$('#blast').textContent=t?'上次備份：'+new Date(t).toLocaleString('zh-TW'):'尚未備份過'}
-function openBk(o){const s=$('#bsel');rc(s,h('option',{value:'all'},'全部對象'),...people.map(p=>h('option',{value:p.id},p.name)));s.value='all';
- const rs=()=>{$('#bst').textContent='';$('#bst3').textContent='';$('#bsave').style.display='none';bkFile=null;$('#brange').hidden=bkScope()!=='range';updScope()};
- s.onchange=()=>{updBlast();rs()};['#bscope','#bd1','#bd2'].forEach(q=>$(q).onchange=rs);
- $('#bscope').value=o&&o.scope||'all';$('#bd1').value=$('#bd1').value||'';updBlast();rs();$('#bst').textContent='';$('#bst2').textContent='';$('#bst3').textContent='';$('#bsave').style.display='none';bkFile=null;$('#bk').showModal()}
-/* 備份範圍：全部／上次備份後新增或修改的（以建立時間與最後修改時間 mt 對照各對象的上次備份時間）／指定日期區間（隨手記算建立那天） */
-const bkScope=()=>$('#bscope').value||'all';
+let bkSel='all',bkAt=0,bkPlan=null;
+/* 每則紀錄（與週dump）成功匯出的時間：{key:時間}，週dump 的 key 前面加 D:；只記在這台裝置 */
+const BKD='nyear-bked';
+const bkedMap=()=>{try{const m=JSON.parse(localStorage.getItem(BKD)||'{}');return m&&typeof m==='object'?m:{}}catch(_){return{}}};
+const bkedSave=m=>{try{localStorage.setItem(BKD,JSON.stringify(m))}catch(_){}};
 const chgT=e=>Math.max(tsOf(e),e.mt||0);/* 新增或最後修改的時間 */
-const inBk=e=>{const sc=bkScope();if(sc==='new')return chgT(e)>lastB(e.pid);if(sc==='range'){const d=dOf(e),a=$('#bd1').value,b=$('#bd2').value;return(!a||d>=a)&&(!b||d<=b)}return true};
+const dChgT=d=>Math.max(d.mt||0,d.at||0);
+/* 還沒匯出過：這則的新增／修改時間，晚於它自己成功匯出的時間，也晚於該對象上次完整備份的時間 */
+const unexp=(e,m)=>chgT(e)>Math.max(m[e.k]||0,lastB(e.pid));
+const dUnexp=(d,m)=>dChgT(d)>Math.max(m['D:'+d.k]||0,...d.pk.split(',').map(lastB));
+function updBlast(){const v=$('#bsel').value,t=v==='all'?(lbMap().all||0):lastB(v);$('#blast').textContent=t?'上次完整備份：'+new Date(t).toLocaleString('zh-TW'):'尚未完整備份過'}
+function bkReset(){bkPlan=null;$('#bfl').replaceChildren();$('#bst').textContent='';$('#bst3').textContent=''}
+function openBk(o){const s=$('#bsel');rc(s,h('option',{value:'all'},'全部對象'),...people.map(p=>h('option',{value:p.id},p.name)));s.value='all';
+ const rs=()=>{bkReset();$('#brange').style.display=bkScope()==='range'?'flex':'none';updScope()};
+ s.onchange=()=>{updBlast();rs()};['#bscope','#bd1','#bd2'].forEach(q=>$(q).onchange=rs);
+ $('#bscope').value=o&&o.scope||'all';updBlast();rs();$('#bst2').textContent='';$('#bk').showModal()}
+/* 備份範圍：全部／還沒匯出過的（含匯出後又修改的）／指定日期區間（隨手記算建立那天） */
+const bkScope=()=>$('#bscope').value||'all';
+const inBk=(e,m)=>{const sc=bkScope();if(sc==='new')return unexp(e,m);if(sc==='range'){const d=dOf(e),a=$('#bd1').value,b=$('#bd2').value;return(!a||d>=a)&&(!b||d<=b)}return true};
+const inBkD=(d,m)=>{const sc=bkScope();if(sc==='new')return dUnexp(d,m);if(sc==='range'){const a=$('#bd1').value,b=$('#bd2').value;return(!a||dmWkEnd(d.ym)>=a)&&(!b||d.ym<=b)}return true};
 const bkTag=()=>{const sc=bkScope();if(sc==='new')return'-new';if(sc==='range'){const a=$('#bd1').value,b=$('#bd2').value;return a||b?'-'+(a||'start')+'_'+(b||'now'):''}return''};
-async function updScope(){/* 選單上顯示「上次備份後新增」有幾則 */const v=$('#bsel').value;let n=0;
- for(const p of people)if(v==='all'||p.id===v)n+=(await dbByP(p.id)).filter(e=>chgT(e)>lastB(e.pid)).length;
- $('#bscope').options[1].textContent=`上次備份後新增／修改的紀錄（${n}則）`}
-const BK_LIM=60*1048576;
+async function updScope(){/* 選單上顯示「還沒匯出過」有幾則 */const v=$('#bsel').value,m=bkedMap();let n=0;
+ for(const p of people)if(v==='all'||p.id===v)n+=(await dbByP(p.id)).filter(e=>unexp(e,m)).length;
+ $('#bscope').options[1].textContent=`還沒匯出過的紀錄（${n}則）`}/* 匯出後又修改過的也算 */
+/* 每個檔案的上限：太大時手機在準備或分享時會失敗，所以自動切成好幾個檔案，一個一個存 */
+const BK_LIM=25*1048576;
 async function b64Parts(blob){/* 分段轉 base64，每段轉成 Blob 放掉字串，避免大檔把記憶體撐爆（iPhone 會閃退） */
  const CH=3*1024*1024,out=[JSON.stringify('data:'+(blob.type||'')+';base64,').slice(0,-1)];
  for(let o=0;o<blob.size;o+=CH){const s=await b64(blob.slice(o,o+CH));out.push(new Blob([s.slice(s.indexOf(',')+1)]))}
  out.push('"');return out}
+/* 任意資料轉成 JSON 片段；裡面的 Blob（週dump 的圖片、影片）轉成 {"__b":類型,"d":data URL} */
+const blobSize=v=>v instanceof Blob?v.size:Array.isArray(v)?v.reduce((a,x)=>a+blobSize(x),0):v&&typeof v==='object'?Object.values(v).reduce((a,x)=>a+blobSize(x),0):0;
+async function jParts(v,out){
+ if(v instanceof Blob){out.push('{"__b":'+JSON.stringify(v.type||'')+',"d":');out.push(...await b64Parts(v));out.push('}')}
+ else if(Array.isArray(v)){out.push('[');for(let i=0;i<v.length;i++){if(i)out.push(',');await jParts(v[i],out)}out.push(']')}
+ else if(v&&typeof v==='object'){out.push('{');let f=1;for(const [k,x] of Object.entries(v)){if(x===undefined||typeof x==='function')continue;out.push((f?'':',')+JSON.stringify(k)+':');f=0;await jParts(x,out)}out.push('}')}
+ else out.push(JSON.stringify(v===undefined?null:v));return out}
+/* 匯入時把 {"__b","d"} 變回 Blob（只接受 data: 網址；不接受 __proto__ 等鍵） */
+async function jRev(v){
+ if(Array.isArray(v)){const o=[];for(const x of v)o.push(await jRev(x));return o}
+ if(v&&typeof v==='object'){if(typeof v.__b==='string'&&typeof v.d==='string'){if(!/^data:/.test(v.d))return null;return new Blob([await(await fetch(v.d)).blob()],{type:/html|xml|svg|script/i.test(v.__b)?'':v.__b})}
+  const o={};for(const [k,x] of Object.entries(v)){if(k==='__proto__'||k==='constructor'||k==='prototype')continue;o[k]=await jRev(x)}return o}
+ return v}
+/* 一則紀錄轉成 JSON 片段（附件分段轉 base64） */
+async function entParts(e){const PH='@@M'+Date.now()+'@@',base=JSON.stringify({...e,media:PH}).split('"'+PH+'"'),ep=[base[0]+'['];let mi=0;
+ for(const m of e.media||[]){
+  ep.push((mi++?',':'')+'{"t":'+JSON.stringify(m.t)+',"n":'+JSON.stringify(m.n)+',"y":'+JSON.stringify(m.b.type)+',"d":');
+  ep.push(...await b64Parts(m.b));ep.push(',"p":');
+  if(m.p)ep.push(...await b64Parts(m.p));else ep.push('null');
+  ep.push('}')}
+ ep.push(']'+base[1]);return ep}
+/* 準備：先算出要備份哪些、依大小自動分成幾個檔案（這時還不轉檔，不佔記憶體）；按「儲存第幾個」時才做出那個檔案 */
 async function prepBackup(){
- const st=$('#bst');bkFile=null;bkFiles=[];$('#bsave').style.display='none';bkSel=$('#bsel').value;bkAt=Date.now();
+ const st=$('#bst');bkReset();bkSel=$('#bsel').value;bkAt=Date.now();
  try{
   st.textContent='準備中…';
-  const all=await dbAll('people'),ps=bkSel==='all'?all:all.filter(p=>p.id===bkSel),
-   at=JSON.stringify(new Date().toISOString()),head='{"app":"nyear-diary","v":1,"at":'+at+',"gtags":'+JSON.stringify(GT)+',"people":'+JSON.stringify(ps)+',"entries":[',PH='@@M'+Date.now()+'@@';
-  const groups=[];let cur=[],bytes=0,n=0,gn=0;
-  for(const p of ps)for(const e of (await dbByP(p.id)).filter(inBk)){
-   const base=JSON.stringify({...e,media:PH}).split('"'+PH+'"'),ep=[(gn?',':'')+base[0]+'['];
-   let mi=0;
-   for(const m of e.media||[]){
-    ep.push((mi++?',':'')+'{"t":'+JSON.stringify(m.t)+',"n":'+JSON.stringify(m.n)+',"y":'+JSON.stringify(m.b.type)+',"d":');
-    ep.push(...await b64Parts(m.b));ep.push(',"p":');
-    if(m.p)ep.push(...await b64Parts(m.p));else ep.push('null');
-    ep.push('}');bytes+=(m.b.size+(m.p?m.p.size:0))*1.37}
-   ep.push(']'+base[1]);bytes+=(e.text||'').length*3+400;
-   cur.push(ep);gn++;n++;st.textContent='準備中… '+n;
-   if(bytes>=BK_LIM){groups.push(cur);cur=[];bytes=0;gn=0}
-   await new Promise(r=>setTimeout(r,0));
-  }
-  if(cur.length||!groups.length)groups.push(cur);
+  const all=await dbAll('people'),ps=bkSel==='all'?all:all.filter(p=>p.id===bkSel),ids=new Set(ps.map(p=>p.id)),m=bkedMap(),units=[];
+  for(const p of ps)for(const e of (await dbByP(p.id)).filter(e=>inBk(e,m)))units.push({t:'e',v:e,k:e.k,sz:(e.text||'').length*3+400+(e.media||[]).reduce((a,x)=>a+(x.b?x.b.size:0)+(x.p?x.p.size:0),0)*1.37});
+  for(const d of await dbAll('dumps'))if(d.pk.split(',').some(id=>ids.has(id))&&inBkD(d,m))units.push({t:'d',v:d,k:'D:'+d.k,sz:blobSize(d)*1.37+2000});
+  const files=[];let f=null;
+  for(const u of units){if(!f||(f.sz+u.sz>BK_LIM&&f.units.length)){f={units:[],sz:0,done:false};files.push(f)}f.units.push(u);f.sz+=u.sz}
+  if(!files.length)files.push({units:[],sz:0,done:false});
   const nm=(bkSel==='all'?'':'-'+(ps[0]?.name||'').replace(/[\\/:*?"<>|\s]+/g,'_'))+bkTag(),day=new Date().toISOString().slice(0,10);
-  groups.forEach((g,i)=>{const parts=[head];g.forEach(ep=>parts.push(...ep));parts.push(']}');
-   bkFiles.push(new File(parts,'n-year-diary'+nm+'-'+day+(groups.length>1?`-${i+1}of${groups.length}`:'')+'.json',{type:'application/json'}))});
-  bkFile=bkFiles[0];
-  const tot=bkFiles.reduce((a,f)=>a+f.size,0);
-  st.textContent=`完成：${ps.length}位對象、${bkScope()==='new'?'新增／修改的':bkScope()==='range'&&bkTag()?'區間內的':''}${n}則紀錄，約${(tot/1048576).toFixed(1)}MB`+(bkFiles.length>1?`，已分成${bkFiles.length}個檔案（還原時全部選取即可）`:'')+'。請按「儲存備份檔」。';
-  $('#bsave').style.display='';
+  bkPlan={files,ps,nm,day,scope:bkScope(),at:bkAt,sel:bkSel};
+  const ne=units.filter(u=>u.t==='e').length,nd=units.length-ne,tot=units.reduce((a,u)=>a+u.sz,0);
+  st.textContent=`${ps.length}位對象、${bkScope()==='new'?'還沒匯出過的':bkScope()==='range'&&bkTag()?'區間內的':''}${ne}則紀錄${nd?`、${nd}份週dump`:''}，約${(tot/1048576).toFixed(1)}MB`+(files.length>1?`。已自動分成${files.length}個檔案（每個約${BK_LIM/1048576}MB以內），請逐一儲存；還原時全部選取即可。`:'。請按「儲存備份檔」。');
+  bkBtns();
  }catch(e){st.textContent='備份失敗：'+(e.message||e)}
 }
+function bkBtns(){const P=bkPlan;if(!P)return;const n=P.files.length;
+ rc($('#bfl'),...P.files.map((f,i)=>h('button',{class:f.done?'edit':'pri',onclick:()=>saveBackup(i)},(f.done?'✓ ':'')+(n>1?`儲存第${i+1}/${n}個`:'儲存備份檔'))))}
 /* 分享（手機可存到「檔案」等）；不支援分享或分享失敗就直接下載。使用者取消分享時回傳 false */
 async function shareOrDl(fs,title){const d=()=>fs.length>1?fs.forEach((f,i)=>setTimeout(()=>dl(f),i*600)):dl(fs[0]);
  if(navigator.canShare&&navigator.canShare({files:fs})){try{await navigator.share(title?{files:fs,title}:{files:fs})}catch(e){if(e.name==='AbortError')return false;d()}}else d();return true}
 function dl(f){const u=URL.createObjectURL(f),a=h('a',{href:u,download:f.name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
-async function saveBackup(){
- if(!bkFile)return;
+let bkBusy=false;
+async function saveBackup(i){const P=bkPlan;if(!P||bkBusy)return;const f=P.files[i],n=P.files.length,st=$('#bst');bkBusy=true;
  try{
-  const fs=bkFiles.length?bkFiles:[bkFile];
-  if(!await shareOrDl(fs,'Htbu_?備份'))return;
-  if(bkScope()!=='range'){markB(bkSel,bkAt);updBlast();updScope();render()}/* 全部或「新增的」備份後更新上次備份時間（下次只算之後新增的）；只備份某段日期不算 */
-  $('#bst').textContent='已匯出。';
- }catch(e){toast('無法儲存：'+(e.message||e))}
-}
+  st.textContent=n>1?`製作第${i+1}/${n}個檔案…`:'製作備份檔…';
+  const at=JSON.stringify(new Date().toISOString()),parts=['{"app":"nyear-diary","v":1,"at":'+at+',"gtags":'+JSON.stringify(GT)+',"people":'+JSON.stringify(P.ps)+',"entries":['];
+  let c=0;for(const u of f.units)if(u.t==='e'){if(c++)parts.push(',');parts.push(...await entParts(u.v));await new Promise(r=>setTimeout(r,0))}
+  parts.push('],"dumps":[');c=0;for(const u of f.units)if(u.t==='d'){if(c++)parts.push(',');await jParts(u.v,parts)}
+  parts.push(']}');
+  const file=new File(parts,'n-year-diary'+P.nm+'-'+P.day+(n>1?`-${i+1}of${n}`:'')+'.json',{type:'application/json'});
+  if(!await shareOrDl([file],'Htbu_?備份')){st.textContent='已取消，可以再按一次儲存。';return}
+  /* 這個檔案裡的紀錄記為已匯出（以按「準備」的時間為準：之後才改的下次還會再匯出） */
+  const m=bkedMap();for(const u of f.units)m[u.k]=P.at;f.done=true;
+  const left=P.files.filter(x=>!x.done).length;
+  if(!left&&P.scope!=='range'){markB(P.sel,P.at);/* 全部存完＝完整備份到這個時間；已被涵蓋的個別紀錄不用再記 */for(const k in m){const pid=k.startsWith('D:')?null:k.split('|')[0];if(pid&&m[k]<=lastB(pid))delete m[k]}}
+  bkedSave(m);
+  st.textContent=left?`已儲存第${i+1}個，還有${left}個檔案要存。`:(n>1?`${n}個檔案都已儲存。`:'已匯出。');
+  bkBtns();updBlast();updScope();render()
+ }catch(e){st.textContent='這個檔案製作失敗：'+(e.message||e)+'（可能是空間或記憶體不足，可以改用日期區間分小一點再試）'}
+ finally{bkBusy=false}}
 /* 匯出成 Markdown：依對象、日期排列，附件只列出數量 */
-async function exportMd(){const st=$('#bst3'),sel=$('#bsel').value;
+async function exportMd(){const st=$('#bst3'),sel=$('#bsel').value,BM=bkedMap();
  try{st.textContent='準備中…';
   const ps=(await dbAll('people')).filter(p=>sel==='all'||p.id===sel),out=[`# Htbu_? 日記${sel==='all'?'':'：'+(ps[0]?.name||'')}${bkScope()==='new'?'（上次備份後新增／修改）':bkTag()?'（'+($('#bd1').value||'最早')+'～'+($('#bd2').value||'最近')+'）':''}`,'',`匯出時間：${new Date().toLocaleString('zh-TW')}`,''];
   const one=(e,head)=>{const att=mParts(mCnt(e.media),' ');
@@ -2806,7 +2842,7 @@ async function exportMd(){const st=$('#bst3'),sel=$('#bsel').value;
    if(att.length)out.push(`（附件：${att.join('、')}）`,'');
    qList(e.quote).forEach(q=>out.push(`> 引用 ${qLbl(q)}：${qTxt(q)}`,''))};
   let n=0;
-  for(const p of ps){const L=(await dbByP(p.id)).filter(inBk).sort((a,b)=>a.date===b.date?(a.time||'').localeCompare(b.time||'')||tsOf(a)-tsOf(b):(a.date<b.date?-1:1));
+  for(const p of ps){const L=(await dbByP(p.id)).filter(e=>inBk(e,BM)).sort((a,b)=>a.date===b.date?(a.time||'').localeCompare(b.time||'')||tsOf(a)-tsOf(b):(a.date<b.date?-1:1));
    if(ps.length>1)out.push(`## ${p.name}`,'');
    const lv=ps.length>1?'###':'##',dated=L.filter(e=>e.date!==NODATE),free=L.filter(e=>e.date===NODATE);
    dated.forEach(e=>{one(e,`${lv} ${fmtD(e.date)}`);n++});
@@ -2823,24 +2859,38 @@ async function importBackup(f){
   if(j.app!=='nyear-diary'||!Array.isArray(j.people)||!Array.isArray(j.entries))throw new Error('這不是 Htbu_? 的備份檔');
   if(Array.isArray(j.gtags)){GT=[...GT,...j.gtags.map(normTag).filter(Boolean)];saveGT()}
   for(const p of j.people)if(p&&p.id&&p.name)await dbPut('people',{...(typeof p.av==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(p.av)&&p.av.length<600000?{av:p.av}:{}),...(/^#[0-9a-f]{6}$/i.test(p.avc||'')?{avc:p.avc}:{}),id:String(p.id),name:String(p.name).slice(0,30),color:(/^#[0-9a-f]{6}$/i.test(p.color||'')||isTh(p.color))?p.color:(pById(String(p.id))?.color||null),tags:[...new Set([...(pById(String(p.id))?.tags||[]),...(Array.isArray(p.tags)?p.tags:[]).map(normTag).filter(Boolean)])].slice(0,200)});
-  let n=0;
+  /* 一則一則匯入：有問題的那則跳過、繼續下一則，最後說明成功與跳過各幾則 */
+  const pids=new Set((await dbAll('people')).map(p=>p.id)),D=/^\d{4}-\d{2}-\d{2}$/,str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+  /* 引用：只留需要的欄位、型別不對的丟掉（格式壞掉的引用會讓畫面出錯） */
+  const qfix=q=>q&&typeof q==='object'&&typeof q.k==='string'&&q.k?{k:q.k.slice(0,200),pid:str(q.pid,100),date:D.test(q.date)?q.date:NODATE,time:/^\d{2}:\d{2}$/.test(q.time)?q.time:null,text:str(q.text,200),...(q.mc&&typeof q.mc==='object'?{mc:Object.fromEntries(Object.entries(q.mc).filter(([k,v])=>['image','video','audio','file'].includes(k)&&Number.isFinite(+v)).map(([k,v])=>[k,+v]))}:{})}:null;
+  let n=0,bad=0;const tot=j.entries.length+(Array.isArray(j.dumps)?j.dumps.length:0);
   for(const e of j.entries){
-   if(!e||!e.k||!e.pid||!/^\d{4}-\d{2}-\d{2}$/.test(e.date))continue;
-   const media=[];
-   for(const m of e.media||[]){if(!['image','video','audio','file'].includes(m.t)||!/^data:/.test(m.d||''))continue;
-    const b=await(await fetch(m.d)).blob(),ty=m.t==='file'?(/pdf/i.test(m.y||'')?'application/pdf':'application/octet-stream'):(m.y||b.type),
-     it={t:m.t,n:String(m.n||''),b:new Blob([b],{type:ty})};
-    if(m.t==='video'&&/^data:image\//.test(m.p||''))it.p=await(await fetch(m.p)).blob();media.push(it)}
-   await dbPut('entries',{k:String(e.k),pid:String(e.pid),date:e.date,time:/^\d{2}:\d{2}$/.test(e.time)?e.time:null,text:String(e.text||''),
-    links:(e.links||[]).map(String).filter(l=>/^https?:\/\//i.test(l)),tags:(e.tags||[]).map(x=>String(x).slice(0,20)).slice(0,10),media,quote:(()=>{const a=(Array.isArray(e.quote)?e.quote:e.quote?[e.quote]:[]).filter(q=>q&&typeof q==='object'&&q.k);return a.length?a:null})(),reviewed:Number(e.reviewed)||0,mt:Number(e.mt)||0,__imp:1});
-   n++;st.textContent=`匯入中… ${n}/${j.entries.length}`;
-  }
+   try{
+    if(!e||typeof e.k!=='string'||!e.k||typeof e.pid!=='string'||!pids.has(e.pid)||!D.test(e.date))throw 0;
+    const media=[];
+    for(const m of Array.isArray(e.media)?e.media:[]){if(!m||!['image','video','audio','file'].includes(m.t)||!/^data:/.test(m.d||''))continue;
+     const b=await(await fetch(m.d)).blob(),ty=m.t==='file'?(typeof m.y==='string'&&m.y&&!/html|xml|svg|script/i.test(m.y)?m.y:'application/octet-stream'):(m.y||b.type),
+      it={t:m.t,n:String(m.n||''),b:new Blob([b],{type:ty})};
+     if(m.t==='video'&&/^data:image\//.test(m.p||''))it.p=await(await fetch(m.p)).blob();media.push(it)}
+    const qa=(Array.isArray(e.quote)?e.quote:e.quote?[e.quote]:[]).map(qfix).filter(Boolean);
+    await dbPut('entries',{k:e.k,pid:e.pid,date:e.date,time:e.date!==NODATE&&/^\d{2}:\d{2}$/.test(e.time)?e.time:null,text:typeof e.text==='string'?e.text:'',
+     links:(Array.isArray(e.links)?e.links:[]).map(String).filter(l=>/^https?:\/\//i.test(l)),tags:[...new Set((Array.isArray(e.tags)?e.tags:[]).map(normTag).filter(Boolean))].slice(0,10),media,quote:qa.length?qa:null,reviewed:Number(e.reviewed)||0,mt:Number(e.mt)||0,__imp:1});
+    n++}catch(_){bad++}
+   st.textContent=`匯入中… ${n+bad}/${tot}`}
+  /* 週dump（版面與預覽圖） */
+  let nd=0;
+  if(Array.isArray(j.dumps))for(const d of j.dumps){
+   try{if(!d||typeof d.k!=='string'||typeof d.pk!=='string'||!D.test(d.ym)||d.k!==d.pk+'|'+d.ym)throw 0;
+    await dbPut('dumps',{...await jRev(d),__imp:1});nd++}catch(_){bad++}
+   st.textContent=`匯入中… ${n+nd+bad}/${tot}`}
   people=await dbAll('people');people.sort((a,b)=>a.id<b.id?-1:1);
   await sel(pById(cur)?cur:people[0]?.id||null);
-  st.textContent=`匯入完成：${n}則紀錄。`;
- }catch(e){st.textContent='匯入失敗：'+(e.message||e)}
+  st.textContent=`匯入完成：${n}則紀錄`+(nd?`、${nd}份週dump`:'')+(bad?`；有${bad}筆資料格式不對或對不上對象，已跳過`:'')+'。';return {n,nd,bad}
+ }catch(e){st.textContent='匯入失敗：'+(e.message||e);return {err:e.message||String(e)}}
 }
-$('#bf').onchange=async e=>{const fl=[...e.target.files];e.target.value='';for(let i=0;i<fl.length;i++){if(fl.length>1)$('#bst2').textContent=`第${i+1}/${fl.length}個檔案…`;await importBackup(fl[i])}};
+$('#bf').onchange=async e=>{const fl=[...e.target.files];e.target.value='';let n=0,nd=0,bad=0,err=0;
+ for(let i=0;i<fl.length;i++){if(fl.length>1)$('#bst2').textContent=`第${i+1}/${fl.length}個檔案…`;const x=await importBackup(fl[i]);if(x.err)err++;else{n+=x.n;nd+=x.nd;bad+=x.bad}}
+ if(fl.length>1)$('#bst2').textContent=`${fl.length}個檔案匯入完成：${n}則紀錄`+(nd?`、${nd}份週dump`:'')+(bad?`；跳過${bad}筆格式不對的資料`:'')+(err?`；有${err}個檔案無法讀取`:'')+'。'};
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 (async()=>{bootP(20);await openDB();bootP(40);await purgeArchive();try{const o=drafts();for(const x of await dbAll('drafts'))if(!(x.k in o))dbDel('drafts',x.k)}catch(_){}people=await dbAll('people');people.sort((a,b)=>a.id<b.id?-1:1);bootP(60);
